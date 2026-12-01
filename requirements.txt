@@ -1,0 +1,1 @@
+Add chromadb on a new line, keeping all your existing dependencies.
