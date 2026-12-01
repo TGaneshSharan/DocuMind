@@ -6,6 +6,9 @@ DocuMind is a Retrieval-Augmented Generation (RAG) application
 that allows users to upload PDF documents and ask questions
 about their content.
 
+## 🚀 Live Demo
+[Open DocuMind](https://documind-48fmpnyusqwobqn6xcs6zy.streamlit.app/)
+
 ## Features
 
 - PDF text extraction
