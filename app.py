@@ -1,6 +1,9 @@
 import streamlit as st
 
 from pathlib import Path
+import uuid
+import tempfile
+import hashlib
 
 from ingest import ingest_pdf
 from rag_pipeline import generate_answer
@@ -55,10 +58,13 @@ with st.sidebar:
 
     st.header("📂 Document Upload")
 
+    st.caption(
+        "Document text is sent to Google Gemini. "
+        "Please avoid uploading sensitive documents."
+    )
+
     uploaded_file = st.file_uploader(
-
         "Upload your PDF",
-
         type=["pdf"]
     )
 
@@ -69,28 +75,28 @@ with st.sidebar:
         if st.button("⚙️ Process PDF", use_container_width=True):
 
             try:
+                document_id = uuid.uuid4().hex
 
-                upload_folder = Path("uploaded_docs")
+                file_data = uploaded_file.getvalue()
 
-                upload_folder.mkdir(exist_ok=True)
+                file_hash = hashlib.sha256(file_data).hexdigest()
 
-                safe_filename = Path(uploaded_file.name).name
+                with tempfile.TemporaryDirectory() as temp_dir:
 
-                pdf_path = upload_folder / safe_filename
+                    pdf_path = Path(temp_dir) / "document.pdf"
 
-                pdf_path.write_bytes(
-                    uploaded_file.getvalue()
-                )
+                    pdf_path.write_bytes(file_data)
 
-                with st.spinner("Processing your PDF..."):
+                    with st.spinner("Processing your PDF..."):
 
-                    total_chunks = ingest_pdf(
-                        str(pdf_path),
-                        safe_filename
-                    )
+                        total_chunks = ingest_pdf(
+                            str(pdf_path),
+                            document_id
+                        )
 
-                st.session_state.processed_source = safe_filename
-
+                st.session_state.processed_source = document_id
+                st.session_state.document_name = uploaded_file.name
+                st.session_state.document_hash = file_hash
                 st.session_state.messages = []
 
                 st.success(
@@ -98,26 +104,24 @@ with st.sidebar:
                     f"{total_chunks} chunks created."
                 )
 
-            except Exception as error:
-
-                st.error(f"Processing failed: {error}")
+            except Exception:
+                st.error(
+                    "Unable to process this PDF. "
+                    "Please try again."
+                )
 
     st.divider()
 
     st.header("📄 Current Document")
 
-    if st.session_state.processed_source:
-
-        st.success(st.session_state.processed_source)
-
+    if st.session_state.get("document_name"):
+        st.success(st.session_state.document_name)
     else:
-
         st.info("No document processed yet.")
 
     if st.button("🗑️ Clear Chat", use_container_width=True):
 
         st.session_state.messages = []
-
         st.rerun()
 
 
@@ -167,9 +171,11 @@ if question:
         st.warning("Please upload and process a PDF first.")
 
     elif (
-        uploaded_file is not None
-        and uploaded_file.name != st.session_state.processed_source
-    ):
+    uploaded_file is not None
+    and hashlib.sha256(
+        uploaded_file.getvalue()
+    ).hexdigest() != st.session_state.get("document_hash")
+):
 
         st.warning("Please process the newly selected PDF first.")
 
